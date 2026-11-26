@@ -3,18 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#131510">
-  <meta name="description" content="PACE DEPT. — независимый портфолио-магазин обуви Nike. Три фотосерии, студия Air Max и подборка кроссовок для бега, площадки и города.">
+  <meta name="theme-color" content="#0e1113">
+  <meta name="description" content="PACE DEPT. — независимый магазин-концепт обуви Nike. Рассмотрите Air Max 90 Bright Crimson в интерактивной студии и выберите свою пару из каталога.">
   <title>PACE DEPT. — Nike Footwear Edit</title>
   <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="scenes.css">
   <script defer src="catalog.js"></script>
   <script defer src="shop.js"></script>
+  <script defer src="assets/studio/shoe-grain.js"></script>
+  <script defer src="light.js"></script>
   <script defer src="motion.js"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols">
-    <symbol id="mark" viewBox="0 0 47 33"><path fill="currentColor" d="M1 26 18 3h8L9 26zm12 1L31 3h8L21 27zm11 0L42 3h5L32 27z"/></symbol>
+    <symbol id="mark" viewBox="0 0 42 34"><path fill="currentColor" fill-rule="evenodd" d="M2 32V14C2 7.4 7.4 2 14 2h15a11 11 0 0 1 0 22H17v8h-5V19h17a6 6 0 1 0 0-12H14a7 7 0 0 0-7 7v18zM12 16v-2a3 3 0 0 1 3-3h14a2 2 0 0 1 0 4H17v1z"/></symbol>
     <symbol id="bag-icon" viewBox="0 0 24 24"><path d="M4.8 8.4h14.4l1.2 12H3.6zM8.4 9V6a3.6 3.6 0 0 1 7.2 0v3"/></symbol>
     <symbol id="heart-icon" viewBox="0 0 24 24"><path d="M20.5 5.4a5.2 5.2 0 0 0-7.4.1L12 6.7l-1.2-1.2A5.2 5.2 0 0 0 3.5 13L12 21l8.5-8a5.4 5.4 0 0 0 0-7.6Z"/></symbol>
     <symbol id="close-icon" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
@@ -34,66 +37,75 @@
   <header class="topbar">
     <a class="brand" href="#campaign" aria-label="PACE DEPT., на главную"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>PACE DEPT.</span></a>
     <nav class="primary-nav" aria-label="Основная навигация">
-      <a href="#campaign" aria-current="location">Фотосерия</a><a href="#studio">Air Studio</a><a href="#catalog">Каталог</a>
+      <a href="#campaign" aria-current="location">Главная</a><a href="#studio">Air Studio</a><a href="#catalog">Каталог</a>
     </nav>
     <div class="header-actions">
       <a class="saved-link" href="#saved" aria-label="Избранное"><svg class="icon"><use href="#heart-icon"/></svg><i class="saved-mark" hidden></i></a>
       <a class="bag-link" href="#bag"><svg class="icon"><use href="#bag-icon"/></svg><span>Корзина</span><b data-cart-count>0</b></a>
       <button class="menu-button" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobile-nav"><svg class="icon"><use href="#menu-icon"/></svg></button>
     </div>
-    <nav class="mobile-nav" id="mobile-nav" aria-label="Мобильная навигация" hidden><a href="#campaign">Фотосерия</a><a href="#studio">Air Studio</a><a href="#catalog">Каталог</a><a href="#saved">Избранное</a></nav>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Мобильная навигация" hidden><a href="#campaign">Главная</a><a href="#studio">Air Studio</a><a href="#catalog">Каталог</a><a href="#saved">Избранное</a></nav>
   </header>
   <main>
-    <section class="hero" id="campaign" aria-labelledby="hero-title" data-scene="0">
-      <div class="hero-media" aria-hidden="true">
-        <picture class="hero-frame current"><source media="(max-width: 640px)" srcset="assets/campaign/after-hours-mobile.webp"><img src="assets/campaign/after-hours.webp" alt="" fetchpriority="high" width="1672" height="941"></picture>
-        <picture class="hero-frame"><source media="(max-width: 640px)" srcset="assets/campaign/hard-court-mobile.webp"><img src="assets/campaign/hard-court.webp" alt="" decoding="async" width="1672" height="941"></picture>
-        <picture class="hero-frame"><source media="(max-width: 640px)" srcset="assets/campaign/street-level-mobile.webp"><img src="assets/campaign/street-level.webp" alt="" decoding="async" width="1672" height="941"></picture>
-      </div>
-      <div class="hero-tone" aria-hidden="true"></div>
-      <div class="hero-light" aria-hidden="true"></div>
-      <div class="contact-trail" aria-hidden="true"></div>
-      <span class="touch-caption"><svg class="icon" aria-hidden="true"><use href="#focus-icon"/></svg>Коснитесь кадра</span>
+    <section class="hero" id="campaign" aria-labelledby="hero-title">
+      <picture class="cover-photo">
+        <source media="(max-aspect-ratio: 4/5)" srcset="assets/campaign/air-after-dark-portrait.webp">
+        <img src="assets/campaign/air-after-dark.webp" width="1672" height="941" alt="Nike Air Max 90 с алой шнуровкой и белыми носками в боковом свете на мокром полу" fetchpriority="high">
+      </picture>
+      <div class="cover-shade" aria-hidden="true"></div>
+      <canvas class="cover-light" aria-hidden="true"></canvas>
       <div class="hero-content">
-        <div class="series-label"><span class="signal-bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="hero-discipline">NIKE RUNNING</span><span class="label-divider"></span><span>ФОТОСЕРИЯ <span id="hero-no">01</span></span></div>
-        <h1 class="poster-title" id="hero-title" lang="en"><span>AFTER</span><span>HOURS<i>.</i></span></h1>
-        <p id="hero-description">Ночной трек и беговые силуэты Nike в свете стадионных прожекторов.</p>
-        <a class="action action-volt" id="hero-shop" href="#catalog" data-filter-link="running">Смотреть подборку</a>
-      </div>
-      <div class="hero-rail">
-        <a href="#studio" class="scroll-cue" aria-label="Дальше — Nike Air Max 90 в Air Studio"><span class="cue-icon"><svg class="icon"><use href="#down-icon"/></svg></span><span class="transfer-mini"><img src="assets/products/air-max-90/bright-crimson/thumb/profile.webp" width="117" height="84" alt=""></span><span class="cue-caption"><small>ДАЛЬШЕ В AIR STUDIO</small><b>Air Max 90</b></span></a>
-        <span class="hover-cue"><svg class="icon"><use href="#focus-icon"/></svg><span class="fine-pointer">Проведите курсором по кадру</span><span class="coarse-pointer">Коснитесь кадра</span></span>
-        <div class="chapter-selector" role="group" aria-label="Фотосерии">
-          <span class="chapter-count" aria-hidden="true"><b id="chapter-current">01</b> / 03</span>
-          <button type="button" data-chapter="0" aria-pressed="true" aria-label="Серия 1 — After Hours"><img src="assets/campaign/after-hours.webp" width="68" height="44" alt=""></button>
-          <button type="button" data-chapter="1" aria-pressed="false" aria-label="Серия 2 — Hard Court"><img src="assets/campaign/hard-court.webp" width="68" height="44" alt=""></button>
-          <button type="button" data-chapter="2" aria-pressed="false" aria-label="Серия 3 — Street Level"><img src="assets/campaign/street-level.webp" width="68" height="44" alt=""></button>
+        <p class="cover-label" lang="en">Nike Sportswear</p>
+        <h1 class="cover-title" id="hero-title" lang="en"><span>Air Max</span> <span>90</span></h1>
+        <p class="cover-description">Видимая Air, тёмная сетка и шнуровка Bright Crimson. Беговой силуэт 1990 года крупным планом.</p>
+        <div class="cover-actions">
+          <a class="action action-cover" id="hero-shop" href="#pair/air-max-90/bright-crimson">Смотреть модель</a>
+          <a class="cover-catalog" href="#catalog">Весь каталог</a>
         </div>
       </div>
+      <footer class="cover-foot">
+        <a href="#studio" class="studio-cue"><span class="cue-line" aria-hidden="true"></span>Дальше в Air Studio</a>
+        <span class="cover-color" lang="en"><i aria-hidden="true"></i>White / Bright Crimson</span>
+      </footer>
     </section>
     <section class="studio-track" id="studio" aria-labelledby="studio-title">
       <div class="studio-sticky">
-        <div class="studio-heading"><div><p class="eyeline"><span class="rule"></span>В ОБЪЕКТИВЕ</p><h2 class="display" id="studio-title" lang="en">AIR STUDIO<i>.</i></h2></div><span class="studio-edition">NIKE AIR MAX 90<br><span class="fine-pointer">Прокрутите или потяните</span><span class="coarse-pointer">Потяните для вращения</span></span></div>
-        <div class="orbit-stage" data-orbit tabindex="0" role="group" aria-label="Ракурсы Nike Air Max 90. Используйте стрелки влево и вправо">
-          <div class="orbit-word" aria-hidden="true" lang="en">AIR MAX</div>
-          <div class="orbit-line" aria-hidden="true"></div>
-          <div class="orbit-cards" aria-hidden="true"></div>
-          <img class="orbit-shoe" src="assets/products/air-max-90/bright-crimson/profile.webp" alt="Nike Air Max 90 White / Bright Crimson, вид сбоку" width="1170" height="840" loading="lazy" draggable="false">
+        <canvas class="studio-atmosphere" aria-hidden="true"></canvas>
+        <header class="studio-heading"><h2 id="studio-title" lang="en">Air Studio</h2><p>Силуэт в движении</p></header>
+        <div class="orbit-stage" tabindex="0" role="group" aria-label="Галерея Air Max 90. Прокрутите страницу или используйте стрелки влево и вправо.">
+          <div class="studio-floor" aria-hidden="true"></div>
+          <div class="orbit-world">
+            <div class="shoe-rig"><img class="orbit-shoe" src="assets/products/air-max-90/bright-crimson/profile.webp" alt="Nike Air Max 90 Bright Crimson, боковой профиль" width="1170" height="840" draggable="false"></div>
+          </div>
         </div>
         <div class="studio-foot">
           <div class="studio-model"><strong>Nike Air Max 90</strong><span>White / Bright Crimson</span></div>
-          <div class="orbit-controls"><button type="button" class="round dark-line" data-orbit-prev aria-label="Предыдущий ракурс"><svg class="icon"><use href="#prev-icon"/></svg></button><span class="orbit-count">01 / 05</span><button type="button" class="round dark-line" data-orbit-next aria-label="Следующий ракурс"><svg class="icon"><use href="#next-icon"/></svg></button></div>
-          <a class="action action-ink" href="#pair/air-max-90/bright-crimson">Открыть модель</a>
+          <div class="orbit-controls"><button type="button" class="round studio-button" data-orbit-prev aria-label="Повернуть галерею назад"><svg class="icon"><use href="#prev-icon"/></svg></button><span class="orbit-caption">Детали модели</span><button type="button" class="round studio-button" data-orbit-next aria-label="Повернуть галерею вперёд"><svg class="icon"><use href="#next-icon"/></svg></button></div>
+          <a class="studio-link" href="#pair/air-max-90/bright-crimson">Открыть модель</a>
         </div>
       </div>
     </section>
     <section id="catalog" class="catalog-section" aria-labelledby="catalog-title">
-      <div class="catalog-head"><div><p class="eyeline"><span class="rule"></span>КАТАЛОГ КРОССОВОК</p><h2 id="catalog-title" class="display" lang="en">FOOTWEAR<i>.</i></h2></div><label class="search-field"><svg class="icon"><use href="#search-icon"/></svg><input type="search" id="product-search" placeholder="Найти модель" aria-label="Найти модель"></label></div>
+      <div class="catalog-head"><h2 id="catalog-title">Кроссовки</h2><label class="search-field"><svg class="icon"><use href="#search-icon"/></svg><input type="search" id="product-search" placeholder="Найти модель" aria-label="Найти модель"></label></div>
       <div class="catalog-tools"><div class="filters" role="group" aria-label="Назначение обуви" id="filters"></div><span class="result-count" id="result-count" aria-live="polite"></span></div>
       <div class="product-grid" id="products"></div>
     </section>
+    <section class="anatomy" id="details" aria-labelledby="anatomy-title">
+      <div class="anatomy-copy">
+        <p class="anatomy-line" lang="en">Nike Air Max 90</p>
+        <h2 id="anatomy-title">В деталях</h2>
+        <div class="anatomy-tabs" role="tablist" aria-label="Детали Air Max 90">
+          <button type="button" role="tab" id="detail-upper" aria-selected="true" aria-controls="detail-view" data-detail="0">Верх</button>
+          <button type="button" role="tab" id="detail-air" aria-selected="false" aria-controls="detail-view" data-detail="1" tabindex="-1">Амортизация</button>
+          <button type="button" role="tab" id="detail-sole" aria-selected="false" aria-controls="detail-view" data-detail="2" tabindex="-1">Подошва</button>
+        </div>
+        <div id="detail-view" role="tabpanel" aria-labelledby="detail-upper" tabindex="0"><p>Светлые прошитые накладки лежат поверх тёмной сетки. Красная шнуровка проходит через рельефные боковые вставки.</p></div>
+        <a class="anatomy-link" href="#pair/air-max-90/bright-crimson">Посмотреть все ракурсы</a>
+      </div>
+      <div class="anatomy-plate" role="img" aria-label="Крупный план шнуровки и многослойного верха Nike Air Max 90"><img class="selected" src="assets/studio/upper.webp" width="960" height="650" alt="" loading="lazy"><img src="assets/studio/air.webp" width="960" height="650" alt="" loading="lazy"><img src="assets/studio/sole.webp" width="960" height="650" alt="" loading="lazy"></div>
+    </section>
   </main>
-  <img class="transfer-shoe" src="assets/products/air-max-90/bright-crimson/profile.webp" alt="" aria-hidden="true" hidden>
+  <canvas class="arrival-grain" aria-hidden="true" hidden></canvas>
   <footer class="page-footer">
     <a class="brand" href="#campaign" aria-label="PACE DEPT., наверх"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>PACE DEPT.</span></a>
     <p>Независимый портфолио-проект об обуви Nike.<br>Цены и наличие демонстрационные.</p>

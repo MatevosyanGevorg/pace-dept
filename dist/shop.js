@@ -4,7 +4,8 @@
   const byId = new Map(products.map(item => [item.id,item]));
   const categoryNames = { all:"Все модели",running:"Бег",lifestyle:"На каждый день",basketball:"Баскетбол",skate:"Скейт" };
   const categoryOrder = ["all","running","lifestyle","basketball","skate"];
-  const tones = ["#e9e9df","#e1e6d9","#e2e6e7","#e7e2dc","#e8e3eb","#e1e5d8"];
+  const tones = ["#e9e8e3","#e3e5e3","#e6e7e6","#e8e5df","#e6e6e4","#e4e5e1"];
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const dialog = document.querySelector("#shop-dialog");
   const panel = document.querySelector("#panel");
   const filters = document.querySelector("#filters");
@@ -108,6 +109,10 @@
     return `<div class="empty"><h3>${title}</h3><p>${text}</p><button class="action action-ink" type="button" data-action="${action}">${label}</button></div>`;
   }
   function renderGrid() {
+    const before = new Map();
+    if (!reducedMotion.matches) {
+      grid.querySelectorAll("[data-card]").forEach(tile => before.set(tile.dataset.card,tile.getBoundingClientRect()));
+    }
     const terms = search.value.toLocaleLowerCase("ru").trim().split(/\s+/).filter(Boolean);
     const matches = products.filter(p => {
       const words = (p.name + " " + categoryNames[p.category]).toLocaleLowerCase("ru");
@@ -116,10 +121,21 @@
     document.querySelector("#result-count").textContent = matches.length + " " + plural(matches.length,"модель","модели","моделей");
     grid.innerHTML = matches.length ? matches.map(card).join("") : emptyState("Пары не нашлись","Попробуйте другую модель или снимите фильтры.","Сбросить поиск","reset");
     syncHearts();
+    if (before.size) {
+      grid.querySelectorAll("[data-card]").forEach(tile => {
+        const from = before.get(tile.dataset.card);
+        const to = tile.getBoundingClientRect();
+        const x = from ? from.left - to.left : 0, y = from ? from.top - to.top : 10;
+        if (x || y || !from) tile.animate([
+          {transform: "translate("+x+"px,"+y+"px)",opacity: from ? 1 : 0},
+          {transform: "none",opacity: 1}
+        ],{duration: 270,easing: "cubic-bezier(.2,.72,.25,1)"});
+      });
+    }
   }
   filters.addEventListener("click",event => { const b = event.target.closest("[data-filter]"); if (b) setCategory(b.dataset.filter); });
   search.addEventListener("input",renderGrid);
-  const sectionIds = ["campaign","catalog","studio"];
+  const sectionIds = ["campaign","catalog","studio","details"];
   const panelIds = ["pair","saved","bag","checkout","receipt"];
   const route = () => location.hash.slice(1).split("/");
   function navigate(hash,replace = false) {
@@ -185,10 +201,36 @@
     const i = ((index % v.images.length) + v.images.length) % v.images.length;
     pairState.angle = i;
     const img = panel.querySelector("#main-photo");
-    img.src = v.images[i];
+    if (img.getAttribute("src") !== v.images[i]) {
+      const gallery = img.parentElement;
+      let previous = gallery.querySelector(".gallery-previous");
+      if (!reducedMotion.matches && img.complete && img.naturalWidth) {
+        previous?.remove();
+        previous = img.cloneNode(false);
+        previous.removeAttribute("id"); previous.alt = ""; previous.setAttribute("aria-hidden","true");
+        previous.className = "gallery-previous";
+        img.after(previous);
+      }
+      img.src = v.images[i];
+      const nextSrc = img.src;
+      if (previous) img.decode().catch(() => {}).then(() => {
+        if (!previous.isConnected || !img.isConnected || img.src !== nextSrc) return;
+        if (reducedMotion.matches) { previous.remove(); return; }
+        const fading = previous.animate([{opacity:1},{opacity:0}],{duration:240,fill:"forwards"});
+        fading.onfinish = () => previous.remove();
+      });
+    }
     img.alt = p.name + ", " + v.name + " — " + (v.imageLabels?.[i] || "ракурс " + (i+1));
     panel.querySelector("#photo-count").textContent = String(i+1).padStart(2,"0") + " / " + String(v.images.length).padStart(2,"0");
-    panel.querySelectorAll("[data-angle]").forEach(b => b.setAttribute("aria-pressed",String(Number(b.dataset.angle) === i)));
+    panel.querySelectorAll("[data-angle]").forEach(b => {
+      const active = Number(b.dataset.angle) === i;
+      b.setAttribute("aria-pressed",String(active));
+      if (!active) return;
+      const strip = b.parentElement;
+      const itemRect = b.getBoundingClientRect(), stripRect = strip.getBoundingClientRect();
+      const delta = Math.min(0,itemRect.left-stripRect.left) + Math.max(0,itemRect.right-stripRect.right);
+      if (delta) strip.scrollBy({left:delta,behavior:reducedMotion.matches ? "instant" : "smooth"});
+    });
   }
   function lineRow(line,editable) {
     const p = byId.get(line.id), v = variantFor(line.id,line.v);

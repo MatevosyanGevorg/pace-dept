@@ -23,9 +23,10 @@ window.CATALOG = [
           "assets/products/air-max-90/bright-crimson/heel.webp",
           "assets/products/air-max-90/bright-crimson/detail.webp",
           "assets/products/air-max-90/bright-crimson/sole.webp",
-          "assets/products/air-max-90/bright-crimson/medial.webp"
+          "assets/products/air-max-90/bright-crimson/medial.webp",
+          "assets/products/air-max-90/bright-crimson/air-window.webp"
         ],
-        imageLabels: ["Профиль", "Три четверти", "Вид сверху", "Пятка", "Деталь верха", "Подошва", "Внутренняя сторона"],
+        imageLabels: ["Профиль", "Три четверти", "Вид сверху", "Пятка", "Деталь верха", "Подошва", "Внутренняя сторона", "Окно Max Air"],
         sizes: [39, 40, 40.5, 41, 42, 42.5, 43, 44, 45]
       },
       {

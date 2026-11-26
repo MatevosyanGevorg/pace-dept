@@ -1,271 +1,258 @@
 (() => {
   "use strict";
-  const hero = document.querySelector(".hero");
-  const frames = [...hero.querySelectorAll(".hero-frame")];
-  const tabs = [...hero.querySelectorAll("[data-chapter]")];
+  const track = document.querySelector("#studio");
+  const sticky = track.querySelector(".studio-sticky");
+  const stage = track.querySelector(".orbit-stage");
+  const world = stage.querySelector(".orbit-world");
+  const rig = world.querySelector(".shoe-rig");
+  const shoe = rig.querySelector("img");
+  const caption = track.querySelector(".orbit-caption");
+  const atmosphere = track.querySelector(".studio-atmosphere");
+  const grain = document.querySelector(".arrival-grain");
+  const ctx = grain.getContext("2d");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  const fine = matchMedia("(hover: hover) and (pointer: fine)");
-  const catalog = window.CATALOG || [];
-  const chapters = [
-    { title: ["AFTER", "HOURS"], line: "NIKE RUNNING", category: "running", text: "Ночной трек и беговые силуэты Nike в свете стадионных прожекторов.", file: "after-hours" },
-    { title: ["HARD", "COURT"], line: "NIKE BASKETBALL", category: "basketball", text: "Синяя краска, жёсткие тени и баскетбольные пары для открытой площадки.", file: "hard-court" },
-    { title: ["STREET", "LEVEL"], line: "NIKE SKATEBOARDING", category: "skate", text: "Шершавый бетон под эстакадой и низкие скейтовые силуэты Nike SB.", file: "street-level" }
+  const narrow = matchMedia("(max-width: 720px)");
+  const portrait = matchMedia("(max-aspect-ratio: 4/5)");
+  const bar = document.querySelector(".topbar");
+  const menu = bar.querySelector(".menu-button");
+  const menuPanel = bar.querySelector(".mobile-nav");
+  const navLinks = [...bar.querySelectorAll("nav a")];
+  const hero = document.querySelector(".hero");
+  const catalog = document.querySelector("#catalog");
+  const footer = document.querySelector(".page-footer");
+  const clamp = (n, a=0, b=1) => Math.min(b, Math.max(a,n));
+  const mix = (a,b,p) => a + (b-a)*p;
+  const ease = (a,b,n) => {const p=clamp((n-a)/(b-a)); return p*p*(3-2*p)};
+  const mod1 = n => n-Math.floor(n);
+  const shots = [
+    ["upper","Шнуровка"], ["on-foot","На ноге"], ["air","Окно Air"],
+    ["sole","Протектор"], ["sock","Посадка"], ["heel","Пятка"], ["pair","Силуэт"]
   ];
-  let chapter = 0;
-  const number = value => String(value).padStart(2, "0");
-  const wrap = (value, length) => ((value % length) + length) % length;
-  const title = document.querySelector("#hero-title");
-  function chooseChapter(index) {
-    if (index === chapter) return;
-    chapter = index;
-    const scene = chapters[index];
-    hero.dataset.scene = String(index);
-    frames.forEach((frame, i) => frame.classList.toggle("current", i === index));
-    tabs.forEach((tab, i) => tab.setAttribute("aria-pressed", String(i === index)));
-    title.innerHTML = "<span>" + scene.title[0] + "</span><span>" + scene.title[1] + "<i>.</i></span>";
-    document.querySelector("#hero-discipline").textContent = scene.line;
-    document.querySelector("#hero-description").textContent = scene.text;
-    document.querySelector("#hero-no").textContent = number(index + 1);
-    document.querySelector("#chapter-current").textContent = number(index + 1);
-    document.querySelector("#hero-shop").dataset.filterLink = scene.category;
-    trail.replaceChildren();
-    if (!reduced.matches) title.animate([{ opacity:.3, transform:"translateY(8px) skewX(-7deg)" }, { opacity:1, transform:"skewX(-7deg)" }], { duration:390, easing:"ease-out" });
-  }
-  tabs.forEach((tab,i) => {
-    tab.addEventListener("click", () => chooseChapter(i));
-    tab.addEventListener("keydown", event => {
-      if (!["ArrowLeft","ArrowRight"].includes(event.key)) return;
-      event.preventDefault();
-      const next = wrap(chapter + (event.key === "ArrowRight" ? 1 : -1), tabs.length);
-      chooseChapter(next);
-      tabs[next].focus();
-    });
+  const planes = shots.map(([file,label]) => {
+    const plane = document.createElement("div");
+    plane.className="helix-plane"; plane.setAttribute("aria-hidden","true");
+    const holder=document.createElement("div"); holder.className="film-frame";
+    const photo=document.createElement("img");
+    photo.src="assets/studio/"+file+".webp"; photo.alt=""; photo.draggable=false; photo.loading="lazy";
+    holder.append(photo); plane.append(holder); world.append(plane);
+    return {plane,label};
   });
+  const sample = atob(window.airMaxGrain || "");
+  const points = [];
+  for (let i=0; i<sample.length; i+=4) {
+    const seed=i/4+1;
+    const noise = n => mod1(Math.sin(seed*n)*43758.5453);
+    points.push({
+      x:sample.charCodeAt(i)/255-.5, y:sample.charCodeAt(i+1)/255-.5,
+      angle:noise(14.22)*Math.PI*2, spread:Math.sqrt(noise(71.43)), z:noise(6.29)-.5,
+      lum:sample.charCodeAt(i+2), red:sample.charCodeAt(i+3)>0,
+      radius:.65+Math.pow(noise(25.77),1.4)*2.1
+    });
+  }
+  const colors = ["#9aa7ae","#bac6cb","#dde4e5","#faf7ed","#e97c68"];
+  let dims, frame=0, lastTime=0, position=0, target=0, manual=0, manualTarget=0;
+  let entry=0, manualGallery=false, previousCaption="", drag=null, lastY=scrollY, navOrigin=scrollY;
+  let navDirection=0, geometryDirty=true, measuredScroll=true, shownSection="";
+  const count = () => narrow.matches ? 5 : 7;
 
-  const trail = hero.querySelector(".contact-trail");
-  let sequence = 0;
-  let lastPrint = null;
-  let lastPointer = null;
-  let frameRequest = 0;
-  let touchStart = null;
-  function printAt(x, y) {
-    const scene = chapters[chapter];
-    const pair = catalog.find(product => product.category === scene.category);
-    const images = pair?.variants[0].images || [];
-    const print = document.createElement("div");
-    const img = new Image();
-    const photograph = sequence % 5 === 0 || !images.length;
-    if (photograph) img.src = "assets/campaign/" + scene.file + ".webp";
-    else if (sequence % 5 === 2) img.src = "assets/campaign/crew-detail.webp";
-    else img.src = window.productThumbnail(images[sequence % images.length]);
-    img.alt = "";
-    print.className = "print" + (photograph ? " photograph" : "");
-    print.style.left = x + "px";
-    print.style.top = y + "px";
-    print.append(img);
-    if (trail.childElementCount >= 5) trail.firstElementChild.remove();
-    trail.append(print);
-    const tilt = [-11,8,-5,12,-8,5][sequence++ % 6];
-    const angle = " rotate(" + tilt + "deg)";
-    if (reduced.matches) {
-      print.style.transform = "translate(-50%,-55%)" + angle;
-      setTimeout(() => print.remove(), 700);
-    } else {
-      print.animate([
-        { transform: "translate(-50%,-40%) scale(.68)" + angle, opacity:0 },
-        { transform: "translate(-50%,-62%) scale(1)" + angle, opacity:1, offset:.2 },
-        { transform: "translate(-50%,-69%) scale(1)" + angle, opacity:1, offset:.62 },
-        { transform: "translate(-50%,-82%) scale(.94)" + angle, opacity:0 }
-      ], { duration:880, easing:"cubic-bezier(.22,.61,.35,1)", fill:"forwards" }).finished.then(() => print.remove()).catch(() => print.remove());
-    }
+  function measure() {
+    const h=sticky.clientHeight || innerHeight, w=stage.clientWidth;
+    const y=scrollY;
+    dims={
+      w,h, top:track.getBoundingClientRect().top+y, length:track.offsetHeight,
+      catalogTop:catalog.getBoundingClientRect().top+y, footerTop:footer.getBoundingClientRect().top+y,
+      shoeW:shoe.offsetWidth, heroH:hero.offsetHeight, bar:bar.offsetHeight
+    };
+    stage.style.perspective=Math.round(clamp(w*1.02,610,1550))+"px";
+    const density=Math.min(window.devicePixelRatio || 1,1.4,1900/Math.max(1,w));
+    grain.width=Math.max(1,Math.round(w*density));
+    grain.height=Math.max(1,Math.round(innerHeight*density));
+    if(ctx) ctx.setTransform(grain.width/w,0,0,grain.height/innerHeight,0,0);
+    geometryDirty=false;
   }
-  const onControl = target => target.closest("a,button,.hero-rail");
-  hero.addEventListener("pointermove", event => {
-    if (!fine.matches || reduced.matches || event.pointerType === "touch" || onControl(event.target)) return;
-    const rect = hero.getBoundingClientRect();
-    const x = event.clientX - rect.left, y = event.clientY - rect.top;
-    lastPointer = { x, y, width:rect.width, height:rect.height };
-    if (!frameRequest) frameRequest = requestAnimationFrame(() => {
-      frameRequest = 0;
-      if (!lastPointer) return;
-      const p = lastPointer;
-      hero.style.setProperty("--media-x", ((p.x / p.width - .5) * 8).toFixed(1) + "px");
-      hero.style.setProperty("--media-y", ((p.y / p.height - .5) * 6).toFixed(1) + "px");
-      hero.style.setProperty("--light-x", p.x + "px");
-      hero.style.setProperty("--light-y", p.y + "px");
-      hero.classList.add("tracking");
-    });
-    const now = performance.now();
-    if (!lastPrint || (Math.hypot(x - lastPrint.x, y - lastPrint.y) > 78 && now - lastPrint.time > 82)) {
-      printAt(x,y);
-      lastPrint = { x,y,time:now };
+  function setMenu(open,restore=false) {
+    menu.setAttribute("aria-expanded",String(open)); menu.setAttribute("aria-label",open ? "Закрыть меню" : "Открыть меню");
+    menuPanel.hidden=!open;
+    menu.querySelector("use").setAttribute("href",open ? "#close-icon" : "#menu-icon");
+    if(open) bar.classList.remove("is-away");
+    if(restore) menu.focus({preventScroll:true});
+  }
+  function updateNav(y) {
+    const line=y+dims.bar*.48;
+    const lightSurface=line>=dims.catalogTop && line<dims.footerTop;
+    bar.dataset.tone=lightSurface ? "ink" : "light";
+    const current=y+dims.h*.4>=dims.catalogTop ? "catalog" : y+dims.h*.4>=dims.top ? "studio" : "campaign";
+    if(current!==shownSection){
+      navLinks.forEach(link=>{
+        if(link.hash==="#"+current) link.setAttribute("aria-current","location");
+        else link.removeAttribute("aria-current");
+      });
+      shownSection=current;
     }
-  });
-  hero.addEventListener("pointerleave", () => {
-    lastPrint = lastPointer = null;
-    hero.classList.remove("tracking");
-    hero.style.setProperty("--media-x","0px");
-    hero.style.setProperty("--media-y","0px");
-  });
-  hero.addEventListener("pointerdown", event => {
-    if ((!fine.matches || reduced.matches || event.pointerType === "touch") && !onControl(event.target)) touchStart = [event.clientX,event.clientY];
-  });
-  hero.addEventListener("pointercancel", () => { touchStart = null; });
-  hero.addEventListener("pointerup", event => {
-    if (touchStart && Math.hypot(event.clientX - touchStart[0],event.clientY - touchStart[1]) < 12) {
-      const rect = hero.getBoundingClientRect();
-      printAt(event.clientX - rect.left,event.clientY - rect.top);
-    }
-    touchStart = null;
-  });
+    const change=y-lastY, direction=Math.sign(change);
+    if(direction && direction!==navDirection) {navDirection=direction; navOrigin=lastY}
+    const crossingHero = !reduced.matches && y>dims.heroH*.16 && y<dims.top-dims.bar*.85;
+    if(crossingHero && menuPanel.hidden) bar.classList.add("is-away");
+    else if(!lightSurface || !menuPanel.hidden || direction<0 && navOrigin-y>8) bar.classList.remove("is-away");
+    else if(direction>0 && y-navOrigin>54 && y>dims.catalogTop+dims.bar) bar.classList.add("is-away");
+    lastY=y;
+  }
+  menu.addEventListener("click",()=>setMenu(menuPanel.hidden));
+  menuPanel.addEventListener("click",e=>{if(e.target.closest("a")) setMenu(false,true)});
+  document.addEventListener("pointerdown",e=>{if(!menuPanel.hidden && !bar.contains(e.target)) setMenu(false)});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape" && !menuPanel.hidden) setMenu(false,true)});
+  bar.addEventListener("focusin",()=>bar.classList.remove("is-away"));
 
-  const track = document.querySelector(".studio-track");
-  const stage = document.querySelector(".orbit-stage");
-  const product = catalog.find(item => item.id === "air-max-90");
-  const variant = product?.variants.find(item => item.id === "bright-crimson") || product?.variants[0];
-  const shoe = stage.querySelector(".orbit-shoe");
-  const gallery = variant ? [0,1,2,3,6,5].map(i => variant.images[i]).filter(Boolean) : [shoe.getAttribute("src")];
-  const scenePictures = [gallery[1] || gallery[0],"assets/campaign/after-hours.webp",gallery[2] || gallery[0],"assets/campaign/street-level.webp",variant?.images[4] || gallery[0]];
-  const tones = ["#ee6d4b","#e6e6dc","#b9c69e","#babdb1","#d0d6c7"];
-  const cards = scenePictures.map((src,i) => {
-    const card = document.createElement("div");
-    card.className = "orbit-card" + (src.includes("campaign") ? " photo" : "");
-    card.style.setProperty("--card-tone",tones[i]);
-    const image = new Image();
-    image.src = src.includes("/products/") ? window.productThumbnail(src) : src; image.alt = ""; image.loading = "lazy"; image.draggable = false;
-    card.append(image);
-    stage.querySelector(".orbit-cards").append(card);
-    return card;
-  });
-  const meter = track.querySelector(".orbit-count");
-  const prev = track.querySelector("[data-orbit-prev]"), next = track.querySelector("[data-orbit-next]");
-  prev.disabled = next.disabled = gallery.length < 2;
-  let stageWidth = 0, stageHeight = 0, rendered = 0, target = 0, adjustment = 0, scrollUnits = 0, tick = 0, activeAngle = -1;
-  const compactStage = matchMedia("(max-width: 720px), (max-height: 540px)");
-  const floatingShoe = document.querySelector(".transfer-shoe");
-  const mini = document.querySelector(".transfer-mini img");
-  function handOff(trackTop, pinTop) {
-    const start = innerHeight * .79;
-    const p = (start - trackTop) / Math.max(1,start - pinTop);
-    if (compactStage.matches || reduced.matches || p <= 0 || p >= 1) {
-      if (!floatingShoe.hidden) {
-        floatingShoe.hidden = true; shoe.style.visibility = ""; mini.style.visibility = "";
-      }
-      return;
+  function drawArrival(t, angle, scale, solid) {
+    const active=ctx && points.length && !reduced.matches && t>.24 && t<1.16;
+    if(!active) {if(!grain.hidden) grain.hidden=true; return}
+    grain.hidden=false;
+    const {w,h,top,length,shoeW,heroH}=dims;
+    const landing=ease(.33,1.10,t);
+    // Departure follows the photographed shoe. Arrival is relative to the actual sticky viewport.
+    const anchorX=w*(portrait.matches ? .59 : .76);
+    const anchorY=heroH*(portrait.matches ? .39 : .70)-scrollY;
+    const mountTop=Math.min(Math.max(0,top-scrollY),top+length-h-scrollY);
+    const cx=mix(anchorX,w*.5,landing), cy=mix(anchorY,mountTop+h*.52,landing);
+    const arrivalAngle=angle*Math.PI/180;
+    const spin=(1-landing)*2.64+arrivalAngle;
+    const bank=(-5+(1-landing)*16)*Math.PI/180;
+    const disperse=Math.sin(Math.PI*ease(.24,1.11,t));
+    const cloud=Math.min(w*.19,h*.315)*disperse;
+    const size=shoeW*mix(.18,scale,landing);
+    ctx.clearRect(0,0,w,innerHeight);
+    const alpha=ease(.24,.47,t)*(1-solid);
+    ctx.globalAlpha=alpha*.98;
+    const stride=narrow.matches ? 2 : 1;
+    for(let j=0;j<points.length;j+=stride) {
+      const p=points[j];
+      const sx=p.x*size*Math.cos(spin)+p.z*size*.28*Math.sin(spin);
+      const sy=p.y*size*840/1170;
+      const angleInCloud=p.angle+spin*.85+p.z*disperse;
+      const px=cx+sx*Math.cos(bank)-sy*Math.sin(bank)+Math.cos(angleInCloud)*cloud*p.spread;
+      const py=cy+sx*Math.sin(bank)+sy*Math.cos(bank)+Math.sin(angleInCloud)*cloud*p.spread*.88;
+      const dot=p.radius*(narrow.matches ? 1 : 1.16)*(1+.34*disperse);
+      ctx.fillStyle=colors[p.red ? 4 : Math.min(3,Math.floor(p.lum/66))];
+      if(dot>2.5) {ctx.beginPath(); ctx.arc(px,py,dot*.56,0,Math.PI*2); ctx.fill()}
+      else ctx.fillRect(px,py,dot,dot);
     }
-    const source = mini.getBoundingClientRect(), destination = stage.getBoundingClientRect();
-    if (!source.width || !destination.height) return;
-    const ease = p*p*(3-2*p), mix = (a,b) => a + (b-a)*ease;
-    const ratio = 1170 / 840;
-    const width = mix(Math.min(source.width,source.height*ratio),Math.min(shoe.clientWidth,shoe.clientHeight*ratio));
-    const x = mix(source.left + source.width/2,destination.left + destination.width/2);
-    const y = mix(source.top + source.height/2,destination.top + destination.height*.51) - Math.sin(p*Math.PI)*innerHeight*.075;
-    floatingShoe.hidden = false; mini.style.visibility = "hidden"; shoe.style.visibility = "hidden";
-    floatingShoe.style.width = width.toFixed(1) + "px";
-    floatingShoe.style.height = (width/ratio).toFixed(1) + "px";
-    floatingShoe.style.left = x.toFixed(1) + "px";
-    floatingShoe.style.top = y.toFixed(1) + "px";
-    floatingShoe.style.transform = "translate(-50%,-50%) rotate(" + mix(-4,-8).toFixed(1) + "deg)";
+    ctx.globalAlpha=1;
   }
-  function paintStudio() {
-    tick = 0;
-    const distance = target - rendered;
-    rendered = reduced.matches || Math.abs(distance) < .003 ? target : rendered + distance * .14;
-    const ringAngle = rendered / gallery.length * Math.PI * 2;
-    const radiusX = stageWidth * (compactStage.matches ? .36 : .35);
-    const radiusY = Math.min(stageHeight * .33,stageWidth * .13);
-    cards.forEach((card,i) => {
-      const theta = ringAngle + i * (Math.PI * 2 / cards.length) - .38;
-      const x = Math.cos(theta) * radiusX;
-      const y = Math.sin(theta) * radiusY - Math.cos(theta) * radiusY * .29;
-      const depth = Math.sin(theta);
-      const scale = (compactStage.matches ? .81 : .91) + depth * .15;
-      card.style.transform = "translate(-50%,-50%) translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) rotate(" + (Math.cos(theta) * 12 + depth * 4).toFixed(1) + "deg) scale(" + scale.toFixed(3) + ")";
-      card.style.zIndex = depth > .84 ? "3" : depth < 0 ? "0" : "1";
+  function renderScene(t) {
+    const {w,h,length}=dims;
+    const total=count();
+    const scrollPart=(t-1)/Math.max(.55,length/h-1);
+    const motion=reduced.matches ? .49 : scrollPart;
+    atmosphere.style.transform="rotate("+((clamp(motion,0,1)-.5)*2.6).toFixed(2)+"deg) scale(1.05)";
+    const landed=reduced.matches ? 1 : ease(.88,1.15,t);
+    const yaw=reduced.matches ? 3 : mix(-2,24,clamp(motion*.82));
+    const scale=reduced.matches ? 1 : mix(1.04,.91,ease(0,1.12,motion));
+    rig.style.transform="rotateY("+yaw.toFixed(2)+"deg) rotateZ(-5deg) scale("+scale.toFixed(4)+")";
+    rig.style.opacity=landed.toFixed(3);
+    drawArrival(t,yaw,scale,landed);
+
+    const flow=motion*.74+manual+.20;
+    const radius=Math.min(w*(narrow.matches ? .407 : .32),h*(narrow.matches ? .58 : .56));
+    const rise=Math.min(h*.78,w*(narrow.matches ? 1.11 : .68));
+    let front=-Infinity, description="Детали модели";
+    planes.forEach(({plane,label},i)=>{
+      if(i>=total) {plane.hidden=true; return}
+      const u=mod1(i/total+flow);
+      const turn=-Math.PI/4-3*Math.PI*u;
+      const r=radius*(1-.1*u);
+      const x=Math.cos(turn)*r, y=(.5-u)*rise, z=Math.sin(turn)*r*.49;
+      const tangent=Math.atan2(.49*Math.cos(turn),Math.sin(turn))*180/Math.PI;
+      let reveal=ease(.04+i/total*.20,.17+i/total*.20,motion);
+      if(manualGallery) reveal=Math.max(reveal,ease(.97,1.17,t));
+      if(reduced.matches) reveal=1;
+      const life=ease(0,.12,u)*(1-ease(.845,1,u));
+      const visibility=reveal*life;
+      plane.hidden=visibility<.001;
+      if(plane.hidden) return;
+      plane.style.opacity=visibility.toFixed(3);
+      plane.style.setProperty("--shade",((1-Math.sin(turn))*.14).toFixed(3));
+      plane.style.transform="translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,"+z.toFixed(2)+"px) rotateY("+tangent.toFixed(2)+"deg) scale("+(visibility*.24+.76).toFixed(4)+")";
+      if(visibility>.56 && z>front) {front=z; description=label}
     });
-    const index = wrap(Math.round(rendered),gallery.length);
-    if (activeAngle !== index) {
-      activeAngle = index;
-      shoe.src = gallery[index];
-      shoe.alt = "Nike Air Max 90 White / Bright Crimson, ракурс " + (index + 1);
-      meter.textContent = number(index + 1) + " / " + number(gallery.length);
-      if (!reduced.matches) shoe.animate([{ opacity:.47 },{ opacity:1 }],{ duration:215 });
+    if(previousCaption!==description){caption.textContent=description;previousCaption=description}
+  }
+  function tick(now) {
+    frame=0;
+    if(document.hidden) {lastTime=0;return}
+    if(geometryDirty) {measure(); measuredScroll=true}
+    if(measuredScroll) {
+      const y=scrollY;
+      target=clamp(1+(y-dims.top)/dims.h,-.3,2.8);
+      updateNav(y);
+      if(target<.4) manualGallery=false;
+      measuredScroll=false;
     }
-    shoe.style.transform = "translate(-50%,-50%) rotate(" + (-8 + Math.sin(ringAngle) * 4).toFixed(2) + "deg)";
-    if (Math.abs(target-rendered) >= .003) tick = requestAnimationFrame(paintStudio);
+    const dt=Math.min(.08,(now-(lastTime || now-16))/1000); lastTime=now;
+    const blend=reduced.matches ? 1 : 1-Math.exp(-dt/.142);
+    position+= (target-position)*blend; manual+=(manualTarget-manual)*blend;
+    const settled=Math.abs(target-position)<.00025 && Math.abs(manualTarget-manual)<.00025;
+    if(settled) {position=target; manual=manualTarget}
+    const inRange=target>.12 && target<2.7;
+    if(inRange || entry || reduced.matches) renderScene(position);
+    else if(!grain.hidden) grain.hidden=true;
+    entry=inRange;
+    if(!settled) frame=requestAnimationFrame(tick); else lastTime=0;
   }
-  function requestPaint() {
-    target = scrollUnits + adjustment;
-    if (!tick) tick = requestAnimationFrame(paintStudio);
-  }
-  function updateScroll() {
-    const rect = track.getBoundingClientRect();
-    const panel = track.firstElementChild;
-    const top = parseFloat(getComputedStyle(panel).top) || 0;
-    handOff(rect.top,top);
-    const travel = Math.max(1, track.offsetHeight - panel.offsetHeight);
-    const progress = Math.min(1, Math.max(0, (top - rect.top) / travel));
-    const nextUnits = reduced.matches || compactStage.matches ? 0 : progress * (gallery.length - 1);
-    if (nextUnits !== scrollUnits) { scrollUnits = nextUnits; requestPaint(); }
-  }
-  function step(direction) {
-    adjustment = Math.round(target) + direction - scrollUnits;
-    requestPaint();
-  }
-  prev.addEventListener("click",() => step(-1));
-  next.addEventListener("click",() => step(1));
-  stage.addEventListener("keydown",event => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-    event.preventDefault(); step(event.key === "ArrowRight" ? 1 : -1);
+  function queue() {if(!frame && !document.hidden) frame=requestAnimationFrame(tick)}
+  function resize() {geometryDirty=true; queue()}
+  function scroll() {measuredScroll=true; queue()}
+  function nudge(sign) {manualGallery=true; manualTarget+=sign/count(); queue()}
+  track.querySelector("[data-orbit-prev]").addEventListener("click",()=>nudge(-1));
+  track.querySelector("[data-orbit-next]").addEventListener("click",()=>nudge(1));
+  stage.addEventListener("keydown",e=>{
+    if(e.key!=="ArrowRight" && e.key!=="ArrowLeft") return;
+    e.preventDefault(); nudge(e.key==="ArrowRight" ? 1 : -1);
   });
-  let drag = null;
-  stage.addEventListener("pointerdown",event => {
-    if (event.button !== 0) return;
-    drag = { id:event.pointerId, start:event.clientX, value:adjustment };
-    stage.setPointerCapture(event.pointerId);
-    stage.classList.add("dragging");
+  stage.addEventListener("pointerdown",e=>{
+    if(!e.isPrimary || e.button!==0) return;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,base:manualTarget,active:false};
+    stage.setPointerCapture(e.pointerId);
   });
-  stage.addEventListener("pointermove",event => {
-    if (!drag || drag.id !== event.pointerId) return;
-    adjustment = drag.value + (event.clientX - drag.start) / Math.max(60,stageWidth * .12);
-    requestPaint();
+  stage.addEventListener("pointermove",e=>{
+    if(!drag || e.pointerId!==drag.id) return;
+    const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if(!drag.active && Math.abs(dy)>Math.abs(dx) && Math.abs(dy)>8) {drag=null; return}
+    if(!drag.active && Math.abs(dx)<5) return;
+    drag.active=true; manualGallery=true; stage.classList.add("dragging");
+    manualTarget=drag.base-dx/(dims.w*.95); queue();
   });
-  function release(event) {
-    if (!drag || drag.id !== event.pointerId) return;
-    drag = null; stage.classList.remove("dragging");
-    adjustment = Math.round(target) - scrollUnits; requestPaint();
-  }
-  stage.addEventListener("pointerup",release);
-  stage.addEventListener("pointercancel",release);
-  const resize = new ResizeObserver(() => {
-    stageWidth = stage.clientWidth; stageHeight = stage.clientHeight;
-    updateScroll(); requestPaint();
-  });
-  resize.observe(stage);
-  reduced.addEventListener("change",()=>{ updateScroll(); requestPaint(); });
-  let scrollFrame = 0;
-  const nav = [...document.querySelectorAll(".primary-nav a")];
-  const sections = nav.map(a => document.querySelector(a.hash));
-  function onScroll() {
-    if (scrollFrame) return;
-    scrollFrame = requestAnimationFrame(() => {
-      scrollFrame = 0; updateScroll();
-      let active = 0;
-      sections.forEach((section,i) => { if (section.getBoundingClientRect().top < innerHeight * .4) active = i; });
-      nav.forEach((a,i) => { if(i === active) a.setAttribute("aria-current","location"); else a.removeAttribute("aria-current"); });
+  function endDrag(){drag=null; stage.classList.remove("dragging")}
+  stage.addEventListener("lostpointercapture",endDrag);
+  stage.addEventListener("pointercancel",endDrag);
+  window.addEventListener("scroll",scroll,{passive:true});
+  window.addEventListener("resize",resize,{passive:true});
+  new ResizeObserver(resize).observe(document.body);
+  narrow.addEventListener("change",()=>{if(!narrow.matches) setMenu(false); resize()});
+  reduced.addEventListener("change",resize);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0;lastTime=0}else resize()});
+  measure(); position=clamp(1+(scrollY-dims.top)/dims.h,-.3,2.8); renderScene(position); queue();
+
+  const detailTabs=[...document.querySelectorAll("[data-detail]")];
+  const panel=document.querySelector("#detail-view");
+  const plate=document.querySelector(".anatomy-plate");
+  const detailText=[
+    [panel.textContent.trim(),plate.getAttribute("aria-label")],
+    ["В прозрачном окне под пяткой видна камера Max Air. Её окружает тёмная рельефная рама подошвы.","Прозрачное окно Max Air в боковой части пятки Air Max 90"],
+    ["Резиновые выступы вафельной подошвы расходятся от пятки к носку. На крупном плане видны глубина и шаг рисунка.","Резиновый вафельный протектор Air Max 90 со стороны подошвы"]
+  ];
+  function selectDetail(i,focus=false){
+    detailTabs.forEach((tab,k)=>{
+      tab.setAttribute("aria-selected",String(k===i)); tab.tabIndex=k===i ? 0 : -1;
+      plate.children[k].classList.toggle("selected",k===i);
     });
+    panel.setAttribute("aria-labelledby",detailTabs[i].id); panel.firstElementChild.textContent=detailText[i][0];
+    plate.setAttribute("aria-label",detailText[i][1]); if(focus) detailTabs[i].focus();
   }
-  window.addEventListener("scroll",onScroll,{passive:true}); onScroll(); requestPaint();
-  const menu = document.querySelector("#mobile-nav"), toggle = document.querySelector(".menu-button");
-  function setMenu(open) {
-    menu.hidden = !open;
-    toggle.setAttribute("aria-expanded",String(open));
-    toggle.setAttribute("aria-label",open ? "Закрыть меню" : "Открыть меню");
-    toggle.querySelector("use").setAttribute("href",open ? "#close-icon" : "#menu-icon");
-  }
-  toggle.addEventListener("click",()=>setMenu(menu.hidden));
-  menu.addEventListener("click",()=>setMenu(false));
-  document.addEventListener("click",event=>{if(!menu.hidden && !event.target.closest(".topbar")) setMenu(false);});
-  document.addEventListener("keydown",event=>{if(event.key==="Escape" && !menu.hidden){setMenu(false);toggle.focus();}});
-  matchMedia("(min-width: 721px)").addEventListener("change",event=>{if(event.matches) setMenu(false);});
+  detailTabs.forEach((tab,i)=>{
+    tab.addEventListener("click",()=>selectDetail(i));
+    tab.addEventListener("keydown",e=>{
+      const next={ArrowRight:(i+1)%3,ArrowLeft:(i+2)%3,Home:0,End:2}[e.key];
+      if(next!==undefined){e.preventDefault();selectDetail(next,true)}
+    });
+  });
 })();
