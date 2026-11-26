@@ -29,23 +29,10 @@
     <symbol id="down-icon" viewBox="0 0 24 24"><path d="M12 3v17m-6-7 6 7 6-7"/></symbol>
     <symbol id="focus-icon" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6m0 6v6h-6M3 15v6h6"/><circle cx="12" cy="12" r="1.7"/></symbol>
     <symbol id="grid-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></symbol>
-    <symbol id="menu-icon" viewBox="0 0 24 24"><path d="M3 8h18M3 16h18"/></symbol>
     <symbol id="tick-icon" viewBox="0 0 24 24"><path d="m4 12 5.5 5.5L20 6.5"/></symbol>
     <symbol id="trash-icon" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 10v7m4-7v7"/></symbol>
   </svg>
   <a class="skip-link" href="#catalog">К каталогу</a>
-  <header class="topbar">
-    <a class="brand" href="#campaign" aria-label="PACE DEPT., на главную"><svg class="brand-mark" aria-hidden="true"><use href="#mark"/></svg><span>PACE DEPT.</span></a>
-    <nav class="primary-nav" aria-label="Основная навигация">
-      <a href="#campaign" aria-current="location">Главная</a><a href="#studio">Air Studio</a><a href="#catalog">Каталог</a>
-    </nav>
-    <div class="header-actions">
-      <a class="saved-link" href="#saved" aria-label="Избранное"><svg class="icon"><use href="#heart-icon"/></svg><i class="saved-mark" hidden></i></a>
-      <a class="bag-link" href="#bag"><svg class="icon"><use href="#bag-icon"/></svg><span>Корзина</span><b data-cart-count>0</b></a>
-      <button class="menu-button" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="mobile-nav"><svg class="icon"><use href="#menu-icon"/></svg></button>
-    </div>
-    <nav class="mobile-nav" id="mobile-nav" aria-label="Мобильная навигация" hidden><a href="#campaign">Главная</a><a href="#studio">Air Studio</a><a href="#catalog">Каталог</a><a href="#saved">Избранное</a></nav>
-  </header>
   <main>
     <section class="hero" id="campaign" aria-labelledby="hero-title">
       <picture class="cover-photo">
@@ -54,6 +41,21 @@
       </picture>
       <div class="cover-shade" aria-hidden="true"></div>
       <canvas class="cover-light" aria-hidden="true"></canvas>
+      <div class="cover-tools">
+        <a class="cover-brand" href="#campaign" aria-label="PACE DEPT., на главную">
+          <svg class="brand-mark" viewBox="0 0 42 34" aria-hidden="true"><use href="#mark"/></svg>
+        </a>
+        <div class="cover-shortcuts">
+          <a class="shop-shortcut saved-link" href="#saved" aria-label="Избранное">
+            <svg class="icon" aria-hidden="true"><use href="#heart-icon"/></svg>
+            <span class="shortcut-count" data-saved-count aria-hidden="true" hidden></span>
+          </a>
+          <a class="shop-shortcut bag-link" href="#bag" aria-label="Корзина">
+            <svg class="icon" aria-hidden="true"><use href="#bag-icon"/></svg>
+            <span class="shortcut-count" data-cart-count aria-hidden="true" hidden></span>
+          </a>
+        </div>
+      </div>
       <div class="hero-content">
         <p class="cover-label" lang="en">Nike Sportswear</p>
         <h1 class="cover-title" id="hero-title" lang="en"><span>Air Max</span> <span>90</span></h1>

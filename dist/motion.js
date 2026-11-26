@@ -13,13 +13,7 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const narrow = matchMedia("(max-width: 720px)");
   const portrait = matchMedia("(max-aspect-ratio: 4/5)");
-  const bar = document.querySelector(".topbar");
-  const menu = bar.querySelector(".menu-button");
-  const menuPanel = bar.querySelector(".mobile-nav");
-  const navLinks = [...bar.querySelectorAll("nav a")];
   const hero = document.querySelector(".hero");
-  const catalog = document.querySelector("#catalog");
-  const footer = document.querySelector(".page-footer");
   const clamp = (n, a=0, b=1) => Math.min(b, Math.max(a,n));
   const mix = (a,b,p) => a + (b-a)*p;
   const ease = (a,b,n) => {const p=clamp((n-a)/(b-a)); return p*p*(3-2*p)};
@@ -51,8 +45,8 @@
   }
   const colors = ["#9aa7ae","#bac6cb","#dde4e5","#faf7ed","#e97c68"];
   let dims, frame=0, lastTime=0, position=0, target=0, manual=0, manualTarget=0;
-  let entry=0, manualGallery=false, previousCaption="", drag=null, lastY=scrollY, navOrigin=scrollY;
-  let navDirection=0, geometryDirty=true, measuredScroll=true, shownSection="";
+  let entry=0, manualGallery=false, previousCaption="", drag=null;
+  let geometryDirty=true, measuredScroll=true;
   const count = () => narrow.matches ? 5 : 7;
 
   function measure() {
@@ -60,8 +54,7 @@
     const y=scrollY;
     dims={
       w,h, top:track.getBoundingClientRect().top+y, length:track.offsetHeight,
-      catalogTop:catalog.getBoundingClientRect().top+y, footerTop:footer.getBoundingClientRect().top+y,
-      shoeW:shoe.offsetWidth, heroH:hero.offsetHeight, bar:bar.offsetHeight
+      shoeW:shoe.offsetWidth, heroH:hero.offsetHeight
     };
     stage.style.perspective=Math.round(clamp(w*1.02,610,1550))+"px";
     const density=Math.min(window.devicePixelRatio || 1,1.4,1900/Math.max(1,w));
@@ -70,39 +63,6 @@
     if(ctx) ctx.setTransform(grain.width/w,0,0,grain.height/innerHeight,0,0);
     geometryDirty=false;
   }
-  function setMenu(open,restore=false) {
-    menu.setAttribute("aria-expanded",String(open)); menu.setAttribute("aria-label",open ? "Закрыть меню" : "Открыть меню");
-    menuPanel.hidden=!open;
-    menu.querySelector("use").setAttribute("href",open ? "#close-icon" : "#menu-icon");
-    if(open) bar.classList.remove("is-away");
-    if(restore) menu.focus({preventScroll:true});
-  }
-  function updateNav(y) {
-    const line=y+dims.bar*.48;
-    const lightSurface=line>=dims.catalogTop && line<dims.footerTop;
-    bar.dataset.tone=lightSurface ? "ink" : "light";
-    const current=y+dims.h*.4>=dims.catalogTop ? "catalog" : y+dims.h*.4>=dims.top ? "studio" : "campaign";
-    if(current!==shownSection){
-      navLinks.forEach(link=>{
-        if(link.hash==="#"+current) link.setAttribute("aria-current","location");
-        else link.removeAttribute("aria-current");
-      });
-      shownSection=current;
-    }
-    const change=y-lastY, direction=Math.sign(change);
-    if(direction && direction!==navDirection) {navDirection=direction; navOrigin=lastY}
-    const crossingHero = !reduced.matches && y>dims.heroH*.16 && y<dims.top-dims.bar*.85;
-    if(crossingHero && menuPanel.hidden) bar.classList.add("is-away");
-    else if(!lightSurface || !menuPanel.hidden || direction<0 && navOrigin-y>8) bar.classList.remove("is-away");
-    else if(direction>0 && y-navOrigin>54 && y>dims.catalogTop+dims.bar) bar.classList.add("is-away");
-    lastY=y;
-  }
-  menu.addEventListener("click",()=>setMenu(menuPanel.hidden));
-  menuPanel.addEventListener("click",e=>{if(e.target.closest("a")) setMenu(false,true)});
-  document.addEventListener("pointerdown",e=>{if(!menuPanel.hidden && !bar.contains(e.target)) setMenu(false)});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape" && !menuPanel.hidden) setMenu(false,true)});
-  bar.addEventListener("focusin",()=>bar.classList.remove("is-away"));
-
   function drawArrival(t, angle, scale, solid) {
     const active=ctx && points.length && !reduced.matches && t>.24 && t<1.16;
     if(!active) {if(!grain.hidden) grain.hidden=true; return}
@@ -183,7 +143,6 @@
     if(measuredScroll) {
       const y=scrollY;
       target=clamp(1+(y-dims.top)/dims.h,-.3,2.8);
-      updateNav(y);
       if(target<.4) manualGallery=false;
       measuredScroll=false;
     }
@@ -227,7 +186,7 @@
   window.addEventListener("scroll",scroll,{passive:true});
   window.addEventListener("resize",resize,{passive:true});
   new ResizeObserver(resize).observe(document.body);
-  narrow.addEventListener("change",()=>{if(!narrow.matches) setMenu(false); resize()});
+  narrow.addEventListener("change",resize);
   reduced.addEventListener("change",resize);
   document.addEventListener("visibilitychange",()=>{if(document.hidden){cancelAnimationFrame(frame);frame=0;lastTime=0}else resize()});
   measure(); position=clamp(1+(scrollY-dims.top)/dims.h,-.3,2.8); renderScene(position); queue();

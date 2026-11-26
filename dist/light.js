@@ -50,12 +50,84 @@
     }
   }
   new ResizeObserver(exposeStudio).observe(atmosphere);
-  const motes = Array.from({length: 39}, (_, i) => ({
-    along: ((i * .618034 + .07) % 1),
-    across: Math.sin(i * 13.7) * .35,
-    rate: .35 + ((i * 17) % 11)/18,
-    size: .38 + ((i * 7) % 9)/12
-  }));
+  const speck = document.createElement("canvas");
+  speck.width = speck.height = 24;
+  const grainBrush = speck.getContext("2d");
+  const falloff = grainBrush.createRadialGradient(12,12,0,12,12,12);
+  falloff.addColorStop(0,"#fff");
+  falloff.addColorStop(.27,"rgba(254,254,250,.97)");
+  falloff.addColorStop(.50,"rgba(236,243,245,.64)");
+  falloff.addColorStop(.74,"rgba(226,235,240,.14)");
+  falloff.addColorStop(1,"rgba(226,235,240,0)");
+  grainBrush.fillStyle = falloff;
+  grainBrush.fillRect(0,0,24,24);
+
+  const motes = [];
+  let columns = 0, rows = 0, airHeight = 0;
+  function distributeDust() {
+    airHeight = height * (portrait.matches ? .64 : .81);
+    const spacing = width <= 720 ? 77 : 106;
+    const nextColumns = Math.min(22,Math.ceil(width/spacing));
+    const nextRows = Math.min(11,Math.ceil(airHeight/spacing));
+    if (columns === nextColumns && rows === nextRows) return;
+    columns = nextColumns;
+    rows = nextRows;
+    motes.length = 0;
+    // Jitter within cells keeps the air open and avoids clusters at small viewport sizes.
+    for (let i=0; i<columns*rows; i++) {
+      const sample = salt => {
+        const seed = Math.sin((i+1)*37.719+salt*78.233)*43758.5453;
+        return seed-Math.floor(seed);
+      };
+      const depth = sample(3);
+      motes.push({
+        x: (i%columns+.1+.8*sample(1))/columns,
+        y: (Math.floor(i/columns)+.12+.76*sample(2))/rows,
+        depth,
+        phase: sample(4)*Math.PI*2,
+        rate: .12+.18*sample(5),
+        radius: 1.45+2.45*depth*depth,
+        offsetX: 0, offsetY: 0
+      });
+    }
+  }
+
+  function drawDust(dt,origin,tilt) {
+    const reach = Math.min(184,Math.max(96,width*.14));
+    const reachSquared = reach*reach;
+    const cursorX = pointer.x*width, cursorY = pointer.y*height;
+    const approach = 1-Math.exp(-dt/.13), release = 1-Math.exp(-dt/.58);
+    const slope = Math.tan(tilt);
+    for (const mote of motes) {
+      const wave = elapsed*mote.rate+mote.phase;
+      const drift = 6+13*mote.depth;
+      const baseX = mote.x*width + drift*Math.sin(wave);
+      const baseY = height*.025 + mote.y*airHeight + drift*.68*Math.cos(.73*wave+mote.phase);
+      const dx = baseX-cursorX, dy = baseY-cursorY;
+      const squared = dx*dx+dy*dy;
+      let pushX = 0, pushY = 0, strength = 0;
+      if (aim && squared < reachSquared) {
+        strength = (1-squared/reachSquared)**2;
+        const distance = Math.sqrt(squared);
+        const force = (24+35*mote.depth)*strength/(distance+9);
+        // A little cross-current bends the path as the pointer passes through.
+        pushX = (dx-.22*dy+8*Math.cos(mote.phase))*force;
+        pushY = (dy+.22*dx+8*Math.sin(mote.phase))*force;
+      }
+      const damping = strength ? approach : release;
+      mote.offsetX += (pushX-mote.offsetX)*damping;
+      mote.offsetY += (pushY-mote.offsetY)*damping;
+      const px = baseX+mote.offsetX, py = baseY+mote.offsetY;
+      const beamX = origin-slope*(py+.12*height);
+      const beamDistance = (px-beamX)/(width*.15+32);
+      const light = 1/(1+beamDistance*beamDistance);
+      const intensity = .25+.39*mote.depth+.23*light+.24*strength;
+      ctx.globalAlpha = Math.min(.94,intensity)*(.88+.12*Math.sin(.82*wave+mote.phase));
+      const radius = mote.radius*(1+.13*strength);
+      ctx.drawImage(speck,px-radius,py-radius,radius*2,radius*2);
+    }
+    ctx.globalAlpha = 1;
+  }
   function resize() {
     const r = hero.getBoundingClientRect();
     width = r.width; height = r.height;
@@ -64,6 +136,7 @@
     canvas.width = Math.max(1, Math.round(width*density));
     canvas.height = Math.max(1, Math.round(height*density));
     ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
+    distributeDust();
     start();
   }
   function shaft(origin, tilt, breadth, alpha) {
@@ -76,9 +149,11 @@
   }
   function paint(now) {
     frame = 0;
-    if (document.hidden || !visible || reduced.matches) {last = 0; return}
-    const dt = Math.min(.065, (now-(last || now-16))/1000);
-    last = now; elapsed += dt;
+    if (document.hidden || !visible) {last = 0; return}
+    const still = reduced.matches;
+    const dt = still ? 0 : Math.min(.065,(now-(last || now-16))/1000);
+    last = still ? 0 : now;
+    elapsed += dt;
     const blend = 1-Math.exp(-dt/.19);
     x += (pointer.x-x)*blend; y += (pointer.y-y)*blend;
     gain += (aim-gain)*(1-Math.exp(-dt/.34));
@@ -91,17 +166,7 @@
     shaft(origin, tilt+breath, width*.36, .32+gain*.24);
     shaft(origin - width*.033, tilt+.16+breath, width*.20, .17+gain*.18);
     shaft(origin + width*.021, tilt+.28+(y-.45)*.24, width*.49, .04+gain*.23);
-    ctx.fillStyle = "#edf3f4";
-    const length = height*1.09;
-    for (const m of motes) {
-      const v = .09 + ((m.along + elapsed*.016*m.rate)%1)*.86;
-      const path = v*length;
-      const cross = m.across*(.07+v*.50)*width;
-      const mx = origin-Math.sin(tilt)*path+Math.cos(tilt)*cross;
-      const my = -.12*height+Math.cos(tilt)*path+Math.sin(tilt)*cross;
-      ctx.globalAlpha = (.12+.38*gain)*(1-Math.abs(2*v-1))*(.58+.38*Math.sin(elapsed*m.rate+m.along*17));
-      ctx.beginPath(); ctx.arc(mx,my,m.size,0,Math.PI*2); ctx.fill();
-    }
+    drawDust(dt,origin,tilt);
     // Skimming highlights are confined to the wet floor beneath the shoe.
     if (gain>.015) {
       ctx.save();
@@ -112,13 +177,14 @@
       ctx.globalAlpha = gain*.7; ctx.fillStyle=glow; ctx.fillRect(-1,-1,2,2); ctx.restore();
     }
     ctx.globalAlpha = 1;
-    frame = requestAnimationFrame(paint);
+    if (!still) frame = requestAnimationFrame(paint);
   }
   function start() {
-    if (!frame && visible && !document.hidden && !reduced.matches && width && height) frame = requestAnimationFrame(paint);
+    if (!frame && visible && !document.hidden && width && height) frame = requestAnimationFrame(paint);
   }
   function stop() {cancelAnimationFrame(frame); frame=0; last=0}
   function steer(e) {
+    if (reduced.matches || !e.isPrimary) return;
     const r=hero.getBoundingClientRect();
     pointer.x = Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
     pointer.y = Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
@@ -130,9 +196,14 @@
   hero.addEventListener("pointerleave",settle,{passive:true});
   hero.addEventListener("pointerup",e => {if(e.pointerType!=="mouse") settle()},{passive:true});
   hero.addEventListener("pointercancel",settle,{passive:true});
+  window.addEventListener("blur",settle);
   new ResizeObserver(resize).observe(hero);
   new IntersectionObserver(([entry]) => {visible=entry.isIntersecting; if(visible) start(); else stop()}).observe(hero);
   document.addEventListener("visibilitychange",() => document.hidden ? stop() : start());
-  reduced.addEventListener("change",()=>{stop(); ctx.clearRect(0,0,width,height); start()});
+  reduced.addEventListener("change",()=>{
+    stop(); settle(); x=pointer.x; y=pointer.y; gain=0;
+    for (const mote of motes) {mote.offsetX=0; mote.offsetY=0}
+    start();
+  });
   resize();
 })();

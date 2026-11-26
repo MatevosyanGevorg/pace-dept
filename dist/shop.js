@@ -54,10 +54,17 @@
   function cartTotal() { return cart.reduce((sum,line) => sum + byId.get(line.id).price * line.qty,0); }
   function cartCount() { return cart.reduce((sum,line) => sum + line.qty,0); }
   function announce(message) { document.querySelector("#announcement").textContent = message; }
+  const cartBadge = document.querySelector("[data-cart-count]");
+  const savedBadge = document.querySelector("[data-saved-count]");
+  function updateBadge(badge, count, label) {
+    badge.textContent = String(count);
+    badge.hidden = count === 0;
+    const description = count ? label + ", " + count + " " + plural(count,"пара","пары","пар") : label;
+    badge.parentElement.setAttribute("aria-label",description);
+  }
   function syncHeader() {
-    document.querySelector("[data-cart-count]").textContent = cartCount();
-    document.querySelector(".bag-link").setAttribute("aria-label","Корзина, " + cartCount() + " " + plural(cartCount(),"пара","пары","пар"));
-    document.querySelector(".saved-mark").hidden = saved.length === 0;
+    updateBadge(cartBadge,cartCount(),"Корзина");
+    updateBadge(savedBadge,saved.length,"Избранное");
   }
   function syncHearts() {
     document.querySelectorAll("[data-save]").forEach(button => {
