@@ -43,7 +43,13 @@
 }
 .cover-photo, .cover-shade, .cover-light {position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none}
 .cover-photo img {width: 100%; height: 100%; object-fit: cover; object-position: 69% 56%}
-.cover-shade {background: linear-gradient(90deg,rgba(6,9,12,.50),rgba(8,10,12,.14) 38%,transparent 62%),linear-gradient(0deg,#080b0eb8,transparent 19%),linear-gradient(180deg,#090c0e74,transparent 18%)}
+.cover-shade {
+  background:
+    linear-gradient(90deg,rgba(6,9,12,.50),rgba(8,10,12,.14) 38%,transparent 62%),
+    linear-gradient(0deg,#080b0eb8,transparent 19%),
+    linear-gradient(180deg,#090c0e74,transparent 18%),
+    radial-gradient(ellipse 12% 35% at 100% 0%,#1b282e 15%,rgba(25,38,44,.94) 55%,transparent 100%);
+}
 .cover-light {mix-blend-mode: screen}
 .hero-content {
   position: relative; margin-inline: var(--gutter); width: max-content; max-width: 43vw; margin-top: 2vh;
