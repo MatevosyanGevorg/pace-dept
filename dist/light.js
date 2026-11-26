@@ -7,8 +7,8 @@
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const portrait = matchMedia("(max-aspect-ratio: 4/5)");
-  const pointer = {x: .63, y: .45};
-  let x = pointer.x, y = pointer.y, gain = 0, aim = 0;
+  const pointer = {x: .63, y: .45, clientX: 0, clientY: 0};
+  let gain = 0, aim = 0;
   let width = 0, height = 0, last = 0, elapsed = 0, frame = 0, visible = true;
 
   // The cross-section widens and loses energy along the length of a single shaft.
@@ -27,6 +27,30 @@
     }
   }
   brush.putImageData(pixels, 0, 0);
+
+  // Keep light through the length of the aimed shaft, then taper it at the hit.
+  const aimedBeam = document.createElement("canvas");
+  aimedBeam.width = beam.width;
+  aimedBeam.height = beam.height;
+  const aimedBrush = aimedBeam.getContext("2d");
+  aimedBrush.drawImage(beam,0,0,beam.width,beam.height*.58,0,0,aimedBeam.width,aimedBeam.height);
+  const tip = aimedBrush.createLinearGradient(0,0,0,aimedBeam.height);
+  tip.addColorStop(0,"#fff"); tip.addColorStop(.76,"#fff"); tip.addColorStop(1,"transparent");
+  aimedBrush.globalCompositeOperation = "destination-in";
+  aimedBrush.fillStyle = tip;
+  aimedBrush.fillRect(0,0,aimedBeam.width,aimedBeam.height);
+
+  const spot = document.createElement("canvas");
+  spot.width = spot.height = 256;
+  const spotBrush = spot.getContext("2d");
+  const spill = spotBrush.createRadialGradient(128,128,0,128,128,128);
+  spill.addColorStop(0,"rgba(255,249,236,.54)");
+  spill.addColorStop(.16,"rgba(246,246,238,.40)");
+  spill.addColorStop(.43,"rgba(223,237,242,.22)");
+  spill.addColorStop(.76,"rgba(204,224,235,.06)");
+  spill.addColorStop(1,"rgba(204,224,235,0)");
+  spotBrush.fillStyle = spill;
+  spotBrush.fillRect(0,0,spot.width,spot.height);
   const atmosphere = document.querySelector(".studio-atmosphere");
   const atmosphereCtx = atmosphere.getContext("2d");
   function exposeStudio() {
@@ -66,9 +90,10 @@
   let columns = 0, rows = 0, airHeight = 0;
   function distributeDust() {
     airHeight = height * (portrait.matches ? .64 : .81);
-    const spacing = width <= 720 ? 77 : 106;
-    const nextColumns = Math.min(22,Math.ceil(width/spacing));
-    const nextRows = Math.min(11,Math.ceil(airHeight/spacing));
+    const small = width <= 720;
+    const spacing = small ? 47 : 69;
+    const nextColumns = Math.min(34,Math.ceil(width/spacing));
+    const nextRows = Math.min(15,Math.ceil(airHeight/spacing));
     if (columns === nextColumns && rows === nextRows) return;
     columns = nextColumns;
     rows = nextRows;
@@ -80,29 +105,39 @@
         return seed-Math.floor(seed);
       };
       const depth = sample(3);
+      const speed = (15+22*depth)*(small ? .78 : 1);
       motes.push({
         x: (i%columns+.1+.8*sample(1))/columns,
         y: (Math.floor(i/columns)+.12+.76*sample(2))/rows,
         depth,
         phase: sample(4)*Math.PI*2,
-        rate: .12+.18*sample(5),
-        radius: 1.45+2.45*depth*depth,
+        rate: .31+.30*sample(5),
+        vx: speed*(.39+.52*sample(6)),
+        vy: -speed*(.54+.34*sample(7)),
+        radius: 1.6+2.65*depth*depth,
         offsetX: 0, offsetY: 0
       });
     }
   }
 
-  function drawDust(dt,origin,tilt) {
+  function wrap(value,span) {
+    return value - span*Math.floor(value/span);
+  }
+
+  function drawDust(dt,origin,tilt,ray) {
     const reach = Math.min(184,Math.max(96,width*.14));
     const reachSquared = reach*reach;
     const cursorX = pointer.x*width, cursorY = pointer.y*height;
     const approach = 1-Math.exp(-dt/.13), release = 1-Math.exp(-dt/.58);
     const slope = Math.tan(tilt);
+    const margin = 32, spanX = width+2*margin, spanY = airHeight+2*margin;
     for (const mote of motes) {
       const wave = elapsed*mote.rate+mote.phase;
-      const drift = 6+13*mote.depth;
-      const baseX = mote.x*width + drift*Math.sin(wave);
-      const baseY = height*.025 + mote.y*airHeight + drift*.68*Math.cos(.73*wave+mote.phase);
+      const drift = 5+10*mote.depth;
+      const baseX = wrap(mote.x*spanX + elapsed*mote.vx + drift*Math.sin(wave),spanX)-margin;
+      const baseY = wrap(mote.y*spanY + elapsed*mote.vy + drift*.8*Math.cos(.73*wave+mote.phase),spanY)-margin;
+      const edge = Math.min(1,(baseX+margin)/margin,(width+margin-baseX)/margin,
+        (baseY+margin)/margin,(airHeight+margin-baseY)/(margin*1.65));
       const dx = baseX-cursorX, dy = baseY-cursorY;
       const squared = dx*dx+dy*dy;
       let pushX = 0, pushY = 0, strength = 0;
@@ -121,9 +156,17 @@
       const beamX = origin-slope*(py+.12*height);
       const beamDistance = (px-beamX)/(width*.15+32);
       const light = 1/(1+beamDistance*beamDistance);
-      const intensity = .25+.39*mote.depth+.23*light+.24*strength;
-      ctx.globalAlpha = Math.min(.94,intensity)*(.88+.12*Math.sin(.82*wave+mote.phase));
-      const radius = mote.radius*(1+.13*strength);
+      let glint = 0;
+      if (ray) {
+        const rx = px-ray.fromX, ry = py-ray.fromY;
+        const along = Math.max(0,Math.min(1,(rx*ray.dx+ry*ray.dy)*ray.invLengthSquared));
+        const acrossX = rx-along*ray.dx, acrossY = ry-along*ray.dy;
+        const spread = 14+along*ray.radius*.56;
+        glint = gain/(1+(acrossX*acrossX+acrossY*acrossY)/(spread*spread))**2;
+      }
+      const intensity = .27+.36*mote.depth+.21*light+.31*glint+.13*strength;
+      ctx.globalAlpha = Math.min(.96,intensity)*edge*(.89+.11*Math.sin(.82*wave+mote.phase));
+      const radius = mote.radius*(1+.11*strength+.13*glint);
       ctx.drawImage(speck,px-radius,py-radius,radius*2,radius*2);
     }
     ctx.globalAlpha = 1;
@@ -137,16 +180,40 @@
     canvas.height = Math.max(1, Math.round(height*density));
     ctx.setTransform(canvas.width/width,0,0,canvas.height/height,0,0);
     distributeDust();
+    if (aim) locatePointer(r);
     start();
   }
-  function shaft(origin, tilt, breadth, alpha) {
+  function shaft(origin, tilt, breadth, alpha, length=height*1.47, texture=beam) {
     ctx.save();
     ctx.translate(origin, -.12 * height);
     ctx.rotate(tilt);
     ctx.globalAlpha = alpha;
-    ctx.drawImage(beam, -breadth / 2, 0, breadth, height*1.47);
+    ctx.drawImage(texture,-breadth/2,0,breadth,length);
     ctx.restore();
   }
+
+  function aimLight(fromX) {
+    const fromY = -.12*height;
+    const hitX = pointer.x*width, hitY = pointer.y*height;
+    const dx = hitX-fromX, dy = hitY-fromY;
+    const distance = Math.hypot(dx,dy);
+    const radius = Math.min(178,Math.max(74,Math.min(width,height)*.19));
+    const tilt = Math.atan2(-dx,dy);
+    const breadth = Math.min(radius*3.5,Math.max(98,distance*.58));
+    const length = distance+Math.min(radius*.57,distance*.24);
+    shaft(fromX,tilt,breadth,.56*gain,length,aimedBeam);
+    shaft(fromX,tilt,breadth*.38,.18*gain,length,aimedBeam);
+
+    // The diffuse reflection gets flatter on the floor. Its centre is always the pointer.
+    const floorLine = portrait.matches ? .52 : .76;
+    const floor = Math.max(0,Math.min(1,(pointer.y-floorLine)/.21));
+    const halfHeight = radius*(.86-.4*floor);
+    ctx.globalAlpha = gain;
+    ctx.drawImage(spot,hitX-radius,hitY-halfHeight,radius*2,halfHeight*2);
+    ctx.globalAlpha = 1;
+    return {fromX,fromY,dx,dy,radius,invLengthSquared:1/(distance*distance)};
+  }
+
   function paint(now) {
     frame = 0;
     if (document.hidden || !visible) {last = 0; return}
@@ -154,54 +221,50 @@
     const dt = still ? 0 : Math.min(.065,(now-(last || now-16))/1000);
     last = still ? 0 : now;
     elapsed += dt;
-    const blend = 1-Math.exp(-dt/.19);
-    x += (pointer.x-x)*blend; y += (pointer.y-y)*blend;
-    gain += (aim-gain)*(1-Math.exp(-dt/.34));
+    gain += (aim-gain)*(1-Math.exp(-dt/(aim ? .10 : .25)));
     const vertical = portrait.matches;
     const origin = width*(vertical ? .96 : .988);
-    const tilt = (vertical ? .35 : .69) + (x-.63)*.40 + (y-.45)*.12;
-    const breath = .011*Math.sin(elapsed*.30);
+    const tilt = (vertical ? .35 : .69) + .011*Math.sin(elapsed*.30);
+    const ambient = 1-.52*gain;
     ctx.clearRect(0,0,width,height);
-    shaft(origin + width*.014, tilt-.115+breath, width*.153, .19+gain*.16);
-    shaft(origin, tilt+breath, width*.36, .32+gain*.24);
-    shaft(origin - width*.033, tilt+.16+breath, width*.20, .17+gain*.18);
-    shaft(origin + width*.021, tilt+.28+(y-.45)*.24, width*.49, .04+gain*.23);
-    drawDust(dt,origin,tilt);
-    // Skimming highlights are confined to the wet floor beneath the shoe.
-    if (gain>.015) {
-      ctx.save();
-      ctx.translate(width*((vertical ? .52 : .73)+(x-.6)*.085),height*(vertical ? .51 : .825));
-      ctx.scale(width*.17,height*.013);
-      const glow=ctx.createRadialGradient(0,0,0,0,0,1);
-      glow.addColorStop(0,"rgba(205,219,225,.42)"); glow.addColorStop(.36,"rgba(180,204,216,.19)"); glow.addColorStop(1,"rgba(172,194,205,0)");
-      ctx.globalAlpha = gain*.7; ctx.fillStyle=glow; ctx.fillRect(-1,-1,2,2); ctx.restore();
-    }
-    ctx.globalAlpha = 1;
+    shaft(origin+width*.014,tilt-.115,width*.153,.19*ambient);
+    shaft(origin,tilt,width*.36,.32*ambient);
+    shaft(origin-width*.033,tilt+.16,width*.20,.17*ambient);
+    const ray = gain>.002 ? aimLight(origin) : null;
+    drawDust(dt,origin,tilt,ray);
     if (!still) frame = requestAnimationFrame(paint);
   }
   function start() {
     if (!frame && visible && !document.hidden && width && height) frame = requestAnimationFrame(paint);
   }
   function stop() {cancelAnimationFrame(frame); frame=0; last=0}
+  function locatePointer(r) {
+    if (!r.width || !r.height || pointer.clientX<r.left || pointer.clientX>r.right ||
+        pointer.clientY<r.top || pointer.clientY>r.bottom) {settle(); return}
+    pointer.x = (pointer.clientX-r.left)/r.width;
+    pointer.y = (pointer.clientY-r.top)/r.height;
+  }
   function steer(e) {
     if (reduced.matches || !e.isPrimary) return;
-    const r=hero.getBoundingClientRect();
-    pointer.x = Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));
-    pointer.y = Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));
-    aim = 1; start();
+    pointer.clientX=e.clientX; pointer.clientY=e.clientY;
+    aim=1; locatePointer(hero.getBoundingClientRect());
+    if (e.type==="pointerdown") gain=Math.max(gain,.45);
+    start();
   }
-  function settle() {pointer.x=.63; pointer.y=.45; aim=0}
+  function settle() {aim=0}
+  hero.addEventListener("pointerenter",steer,{passive:true});
   hero.addEventListener("pointermove",steer,{passive:true});
   hero.addEventListener("pointerdown",steer,{passive:true});
   hero.addEventListener("pointerleave",settle,{passive:true});
   hero.addEventListener("pointerup",e => {if(e.pointerType!=="mouse") settle()},{passive:true});
   hero.addEventListener("pointercancel",settle,{passive:true});
   window.addEventListener("blur",settle);
+  window.addEventListener("scroll",()=>{if (aim) locatePointer(hero.getBoundingClientRect())},{passive:true});
   new ResizeObserver(resize).observe(hero);
   new IntersectionObserver(([entry]) => {visible=entry.isIntersecting; if(visible) start(); else stop()}).observe(hero);
   document.addEventListener("visibilitychange",() => document.hidden ? stop() : start());
   reduced.addEventListener("change",()=>{
-    stop(); settle(); x=pointer.x; y=pointer.y; gain=0;
+    stop(); settle(); gain=0;
     for (const mote of motes) {mote.offsetX=0; mote.offsetY=0}
     start();
   });
